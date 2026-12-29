@@ -1,0 +1,20 @@
+{
+  "name": "rinfields",
+  "version": "1.0.0",
+  "description": "Draw form fields on a PDF in the browser and download it as a fillable PDF. Local only, installable as an app.",
+  "private": true,
+  "author": "@heyakariin",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "build:pwa": "node build.js && python make_pwa.py",
+    "test": "python tests/smoke.py"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

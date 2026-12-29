@@ -1,0 +1,1608 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rinfields: PDF field designer</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b0607a">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #f6ede7; --panel: #fffaf7; --ink: #3d2b25; --muted: #8e7269;
+    --line: #e5d2c8; --accent: #b0607a; --sel: #a8694a; --danger: #b3263f; --tip: #4a3229; --on-accent: #fff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #241b18; --panel: #30241f; --ink: #f5e8e2; --muted: #c4a79c;
+      --line: #4f3d36; --accent: #e596ad; --sel: #e0a07f; --danger: #f08aa0; --tip: #f5e8e2; --on-accent: #241b18;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #241b18; --panel: #30241f; --ink: #f5e8e2; --muted: #c4a79c;
+    --line: #4f3d36; --accent: #e596ad; --sel: #e0a07f; --danger: #f08aa0; --tip: #f5e8e2; --on-accent: #241b18;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { flex: none; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: stretch; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; align-self: center; }
+  .hgrp { display: flex; flex-direction: column; justify-content: space-between; gap: 4px; padding: 4px 6px 5px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+  .gl { font-size: 10px; line-height: 1; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .gb { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .hgrp.end { margin-left: auto; }
+  @media (max-width: 1650px) { header h1 { display: none; } #btnSaveLayout .lbl, #btnLoadLayout .lbl { display: none; } #btnSaveLayout, #btnLoadLayout { padding: 5px 7px; } }
+  .hintbar { flex: none; padding: 3px 12px; font-size: 12px; color: var(--muted); background: var(--panel); border-bottom: 1px solid var(--line); }
+  .sr { position: absolute !important; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+  .palette { display: inline-flex; gap: 4px; }
+  .palette button { padding: 5px 8px; }
+  .row.pal { grid-template-columns: 1fr; gap: 4px; }
+  .row.pal .palette { display: grid; grid-template-columns: repeat(var(--n), 1fr); }
+  .row.pal .palette button { flex-direction: column; gap: 2px; padding: 5px 2px; font-size: 11px; justify-content: center; }
+  .row.pal .palette button .lbl { line-height: 1.1; }
+  #tip { position: fixed; z-index: 100; display: none; max-width: 250px; padding: 6px 9px; border-radius: 7px; background: #4a3229; color: #fff; font: 12px/1.35 system-ui, sans-serif; box-shadow: 0 3px 10px rgba(0,0,0,.3); pointer-events: none; }
+  #tip b { display: block; font-weight: 600; }
+  #tip span { display: block; opacity: .85; }
+  :root[data-theme="dark"] #tip { background: #f5e8e2; color: #241b18; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #tip { background: #f5e8e2; color: #241b18; } }
+  /* Rin: pixel art drawn at 2x native size (32x27 px), bopping to a steady beat. Click her to pause. */
+  .rin { align-self: center; display: flex; align-items: flex-end; justify-content: center; width: 64px; height: 58px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .rin img { width: 64px; height: 54px; image-rendering: pixelated; transform-origin: 50% 100%; animation: bop 1s ease-in-out infinite; }
+  .rin.still img { animation: none; }
+  @keyframes bop {
+    0%, 100% { transform: translateY(0) rotate(0) scale(1, 1); }
+    10%      { transform: translateY(-5px) rotate(-3deg) scale(.98, 1.04); }
+    22%      { transform: translateY(0) rotate(0) scale(1.05, .93); }
+    35%      { transform: translateY(-5px) rotate(3deg) scale(.98, 1.04); }
+    47%      { transform: translateY(0) rotate(0) scale(1.05, .93); }
+    58%      { transform: translateY(0) rotate(0) scale(1, 1); }
+  }
+  @media (prefers-reduced-motion: reduce) { .rin img { animation: none; } }
+  @media (max-width: 1450px) { .rin { width: 32px; height: 30px; } .rin img { width: 32px; height: 27px; } }
+  :root[data-theme="dark"] .rin img { filter: drop-shadow(1px 0 0 #f5e8e2) drop-shadow(-1px 0 0 #f5e8e2) drop-shadow(0 1px 0 #f5e8e2) drop-shadow(0 -1px 0 #f5e8e2); }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rin img { filter: drop-shadow(1px 0 0 #f5e8e2) drop-shadow(-1px 0 0 #f5e8e2) drop-shadow(0 1px 0 #f5e8e2) drop-shadow(0 -1px 0 #f5e8e2); } }
+  button, select, input { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; }
+  button { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  [hidden] { display: none !important; }
+  .ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  button.iconly { padding: 5px 7px; }
+  #list li .kind { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  #list li .kind .ic { color: var(--accent); width: 14px; height: 14px; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary, .palette button.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.danger { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  input[type=number] { width: 72px; }
+  input[type=text] { width: 100%; }
+  input[type=checkbox] { width: auto; }
+  .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  main { display: grid; grid-template-columns: 1fr 300px; flex: 1; min-height: 0; }
+  #viewer { overflow: auto; padding: 20px; }
+  #empty { color: var(--muted); text-align: center; margin-top: 15vh; }
+  #empty label { display: inline-block; padding: 14px 20px; border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; color: var(--ink); }
+  .page { position: relative; margin: 0 auto 20px; box-shadow: 0 1px 4px rgba(60,30,20,.25); background: #fff; user-select: none; }
+  .page canvas { display: block; }
+  .overlay { position: absolute; inset: 0; cursor: crosshair; }
+  .fld { position: absolute; border: 1px solid var(--accent); background: rgba(176,96,122,.12); cursor: move; color: var(--ink); overflow: visible; }
+  .fld:hover { z-index: 3; }
+  .fld.sel { outline: 2px solid var(--sel); outline-offset: 0; z-index: 2; }
+  .fld.multi { outline: 2px dashed var(--sel); outline-offset: 0; z-index: 2; }
+  .fld .tag { position: absolute; left: 0; bottom: calc(100% + 4px); font: 12px/1.2 system-ui, sans-serif; background: #4a3229; color: #fff; padding: 3px 6px; border-radius: 4px; white-space: nowrap; pointer-events: none; display: none; box-shadow: 0 2px 6px rgba(0,0,0,.25); z-index: 5; }
+  .fld:hover .tag, .fld.sel .tag, .fld.multi .tag { display: block; }
+  .fld.sel .tag { background: var(--sel); color: #fff; }
+  .fld .txt { padding: 2px 3px; white-space: pre-wrap; word-break: break-word; pointer-events: none; overflow: hidden; height: 100%; }
+  .fld[data-kind="checkbox"] .txt, .fld[data-kind="radio"] .txt, .fld[data-kind="image"] .txt { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); }
+  .fld .rh { position: absolute; right: -4px; bottom: -4px; width: 10px; height: 10px; background: var(--sel); border: 1px solid #fff; cursor: nwse-resize; display: none; }
+  .fld.sel .rh { display: block; }
+  .pv { position: absolute; inset: 0; display: none; }
+  body.previewing .pv { display: block; }
+  body.previewing .fld, body.previewing .ghost { display: none; }
+  body.previewing .overlay { pointer-events: none; }
+  .pv .pf { position: absolute; margin: 0; padding: 0 2px; border-radius: 0; color: #000; font-family: Helvetica, Arial, sans-serif; line-height: 1.15; outline: none; }
+  .pv textarea.pf { padding: 2px; resize: none; }
+  .pv .pf:focus { box-shadow: 0 0 0 2px var(--sel); }
+  .pv input[type=checkbox].pf, .pv input[type=radio].pf { padding: 0; accent-color: var(--accent); cursor: pointer; }
+  .pv .pimg { position: absolute; display: flex; align-items: center; justify-content: center; cursor: pointer; border: 1px dashed rgba(176,96,122,.75); background: rgba(176,96,122,.08); color: #8e7269; font: 11px system-ui, sans-serif; overflow: hidden; }
+  .pv .pimg img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  .ghost { position: absolute; border: 1px dashed var(--sel); background: rgba(168,105,74,.12); pointer-events: none; }
+  aside { background: var(--panel); border-left: 1px solid var(--line); padding: 12px; overflow: auto; }
+  aside h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 14px 0 8px; }
+  aside h2:first-child { margin-top: 0; }
+  .row { display: grid; grid-template-columns: 78px 1fr; gap: 6px 8px; align-items: center; margin-bottom: 6px; }
+  .row.two { grid-template-columns: 18px 1fr 18px 1fr; }
+  .row.two input { width: 100%; padding: 5px 4px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  .err { color: var(--danger); font-size: 12px; min-height: 16px; margin-top: 2px; }
+  input.bad { border-color: var(--danger); }
+  .btnrow { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+  .btnrow button { padding: 4px 7px; }
+  #list { list-style: none; padding: 0; margin: 0; max-height: 34vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; }
+  #list li { padding: 5px 8px; border-bottom: 1px solid var(--line); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  #list li:last-child { border-bottom: 0; }
+  #list li.sel { background: rgba(168,105,74,.16); }
+  #list li.multi { background: rgba(168,105,74,.07); }
+  #list li span.p { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  #status { position: fixed; left: 12px; bottom: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 13px; max-width: 70vw; display: none; }
+  #status.show { display: block; }
+  #status.error { border-color: var(--danger); color: var(--danger); }
+  @media (max-width: 800px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+    aside { border-left: 0; border-top: 1px solid var(--line); max-height: 45vh; }
+    .hintbar { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <button class="rin" id="rin" type="button" data-tip="Rin|Click to pause or resume her bopping."><img alt="Rin" src="__LOGO__"></button>
+  <h1>Rinfields</h1>
+  <div class="hgrp"><div class="gl">File</div><div class="gb">
+    <button class="primary" id="btnOpen">Open PDF</button>
+    <input type="file" id="fileIn" accept="application/pdf" hidden>
+    <button id="btnSaveLayout" disabled>Save layout</button>
+    <button id="btnLoadLayout" disabled>Load layout</button>
+    <input type="file" id="layoutIn" accept="application/json" hidden>
+    <button id="btnInstall" hidden>Install app</button>
+  </div></div>
+  <div class="hgrp"><div class="gl">Draw tool</div><div class="gb">
+    <select id="tool" class="sr" tabindex="-1" aria-label="Draw tool">
+      <option value="select">Select: drag to select many</option>
+      <option value="text" selected>Draw: Text</option>
+      <option value="checkbox">Draw: Checkbox</option>
+      <option value="radio">Draw: Radio option</option>
+      <option value="image">Draw: Image (signature)</option>
+    </select>
+  </div></div>
+  <div class="hgrp"><div class="gl">Edit</div><div class="gb">
+    <button id="btnUndo" disabled>Undo</button>
+    <button id="btnRedo" disabled>Redo</button>
+    <button id="btnSnap">Snap: on</button>
+  </div></div>
+  <div class="hgrp"><div class="gl">View</div><div class="gb">
+    <button id="btnZoomOut">−</button>
+    <span id="zoomLbl" class="muted" style="min-width:44px;text-align:center">125%</span>
+    <button id="btnZoomIn">+</button>
+    <button id="btnFit">Fit</button>
+    <button id="btnTheme">Dark</button>
+  </div></div>
+  <div class="hgrp"><div class="gl">Test</div><div class="gb">
+    <button id="btnPreview" disabled>Preview</button>
+    <button id="btnSample" hidden>Fill sample</button>
+    <button id="btnClearTest" hidden>Clear</button>
+  </div></div>
+  <div class="hgrp end"><div class="gl">Export</div><div class="gb">
+    <button class="primary" id="btnExport" disabled>Download fillable PDF</button>
+  </div></div>
+</header>
+<div class="hintbar">Drag to draw · Shift-drag or Select tool to box-select · Shift-click to add · Ctrl/Cmd+A, C, V, D · Delete removes</div>
+
+<main>
+  <div id="viewer">
+    <div id="empty">
+      <p>Open a PDF to start placing fields.</p>
+      <label>Choose PDF… <input type="file" id="fileIn2" accept="application/pdf" hidden></label>
+      <p class="muted">Everything stays on this computer. Nothing is uploaded.</p>
+    </div>
+    <div id="pages"></div>
+  </div>
+
+  <aside>
+    <h2 id="propTitle">Selected field</h2>
+      <p class="muted" id="multiNote" hidden style="margin:0 0 8px;font-size:12px">Changes here apply to every selected field. Name, option value, hover text and position stay per field.</p>
+    <p class="muted" id="noSel">Select a field on the page, or draw one.</p>
+    <div id="propForm" hidden>
+      <div class="row"><label for="pKind">Kind</label>
+        <select id="pKind">
+          <option value="text">Text</option>
+          <option value="checkbox">Checkbox</option>
+          <option value="radio">Radio option</option>
+          <option value="image">Image (signature)</option>
+        </select></div>
+      <div class="row one"><label for="pName" id="lblName">Name</label><input type="text" id="pName" spellcheck="false"></div>
+      <div class="err" id="nameErr"></div>
+      <div class="row grp" hidden><label for="pExp">Option value</label><input type="text" id="pExp" spellcheck="false"></div>
+      <div class="row one"><label for="pTip">Hover text</label><input type="text" id="pTip" placeholder="(uses field name)" spellcheck="false"></div>
+      <div class="row tx"><label for="pFont">Font</label>
+        <select id="pFont"><option value="Helvetica">Helvetica</option><option value="Helvetica-Bold">Helvetica Bold</option></select></div>
+      <div class="row tx"><label for="pSize">Size (pt)</label><input type="number" id="pSize" min="4" max="72" step="0.5"></div>
+      <div class="row tx"><label for="pAlign">Align</label>
+        <select id="pAlign"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></div>
+      <div class="row tx"><label for="pMulti">Multi-line</label><label><input type="checkbox" id="pMulti"> wrap text</label></div>
+      <div class="row"><label for="pBorder">Border</label><label><input type="checkbox" id="pBorder"> show border</label></div>
+      <div class="row"><label for="pBW">Width (pt)</label><input type="number" id="pBW" min="0.25" max="10" step="0.25"></div>
+      <div class="row"><label for="pBC">Border color</label><input type="color" id="pBC" style="width:48px;height:30px;padding:2px"></div>
+      <div class="row"><label for="pBg">Background</label><label><input type="checkbox" id="pBg"> fill background</label></div>
+      <div class="row"><label for="pBgC">Fill color</label><input type="color" id="pBgC" style="width:48px;height:30px;padding:2px"></div>
+      <div class="row two one">
+        <label>X</label><input type="number" id="pX" step="0.5"><label>Y</label><input type="number" id="pY" step="0.5"></div>
+      <div class="row two one">
+        <label>W</label><input type="number" id="pW" step="0.5"><label>H</label><input type="number" id="pH" step="0.5"></div>
+      <p class="muted">X and Y are from the top-left corner of the page, in points (1 pt = 1/72 inch).</p>
+      <div class="btnrow">
+        <button id="btnCopy" title="Ctrl/Cmd+C">Copy</button>
+        <button id="btnPaste" title="Ctrl/Cmd+V" disabled>Paste</button>
+        <button id="btnDup" title="Ctrl/Cmd+D">Duplicate</button>
+        <button class="danger" id="btnDelete">Delete</button>
+      </div>
+    </div>
+
+    <div id="alignBar" hidden>
+      <h2>Align <span id="selCount" class="muted"></span></h2>
+      <div class="btnrow">
+        <button data-align="left" title="Align left edges">Left</button>
+        <button data-align="hcenter" title="Align centres horizontally">Centre</button>
+        <button data-align="right" title="Align right edges">Right</button>
+        <button data-align="top" title="Align top edges">Top</button>
+        <button data-align="vcenter" title="Align centres vertically">Middle</button>
+        <button data-align="bottom" title="Align bottom edges">Bottom</button>
+      </div>
+      <div class="btnrow">
+        <button data-align="distH" title="Even horizontal spacing">Space across</button>
+        <button data-align="distV" title="Even vertical spacing">Space down</button>
+        <button data-align="samew" title="Same width as the selected (primary) field">Same width</button>
+        <button data-align="sameh" title="Same height as the selected (primary) field">Same height</button>
+      </div>
+      <p class="muted">The field you clicked last is the reference for “same width/height”.</p>
+    </div>
+
+    <h2>Fields <span id="count" class="muted"></span></h2>
+    <ul id="list"></ul>
+    <p class="muted" id="listEmpty">No fields yet.</p>
+  </aside>
+</main>
+
+<div id="status"></div>
+
+<script>/*__PDFLIB__*/</script>
+<script>/*__PDFJS__*/</script>
+<script>/*__PDFJS_WORKER__*/</script>
+<script>
+(function () {
+  "use strict";
+
+  // ---------- constants and state ----------
+  const $ = (id) => document.getElementById(id);
+  const GRID = 5, SNAP_DIST = 4, MIN_SIZE = 6, HISTORY_LIMIT = 200;
+  const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
+  const NAME_RE = /^[A-Za-z_][A-Za-z0-9_.]*$/;
+  const HEX_RE = /^#[0-9a-f]{6}$/i;
+  const KINDS = ["text", "checkbox", "radio", "image"];
+
+  const state = {
+    pdfDoc: null, bytes: null, fileName: "", pages: [],
+    zoom: 1.25, fields: [], nextId: 1,
+    sel: [], primary: null,            // selected ids; primary = the one the panel edits
+    renderToken: 0,
+    clipboard: [], pasteCount: 0,
+    undo: [], redo: [], pending: null, // pending = snapshot taken when a panel edit starts
+    snap: true,
+  };
+
+  // ---------- small helpers ----------
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  // ---------- icons (inline SVG, 24x24 grid, drawn with the current text colour) ----------
+  const ICONS = {
+    install: '<path d="M12 13V7"/><path d="m15 10-3 3-3-3"/><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M12 17v4"/><path d="M8 21h8"/>',
+    open: '<path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/>',
+    undo: '<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>',
+    redo: '<path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3L21 13"/>',
+    snap: '<path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>',
+    minus: '<path d="M5 12h14"/>',
+    plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+    fit: '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+    save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+    pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+    sparkles: '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>',
+    eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+    moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    paste: '<rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+    dup: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/><path d="M15 12v6M12 15h6"/>',
+    trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    left: '<rect width="9" height="6" x="6" y="14" rx="2"/><rect width="16" height="6" x="6" y="4" rx="2"/><path d="M2 2v20"/>',
+    hcenter: '<path d="M12 2v20"/><path d="M8 10H4a2 2 0 0 1-2-2V6c0-1.1.9-2 2-2h4"/><path d="M16 10h4a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-4"/><path d="M8 20H7a2 2 0 0 1-2-2v-2c0-1.1.9-2 2-2h1"/><path d="M16 14h1a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-1"/>',
+    right: '<rect width="16" height="6" x="2" y="4" rx="2"/><rect width="9" height="6" x="9" y="14" rx="2"/><path d="M22 22V2"/>',
+    top: '<rect width="6" height="16" x="4" y="6" rx="2"/><rect width="6" height="9" x="14" y="6" rx="2"/><path d="M22 2H2"/>',
+    vcenter: '<path d="M2 12h20"/><path d="M10 16v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-4"/><path d="M10 8V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v4"/><path d="M20 16v1a2 2 0 0 1-2 2h-2a2 2 0 0 1-2-2v-1"/><path d="M14 8V7c0-1.1.9-2 2-2h2a2 2 0 0 1 2 2v1"/>',
+    bottom: '<rect width="6" height="16" x="4" y="2" rx="2"/><rect width="6" height="9" x="14" y="9" rx="2"/><path d="M22 22H2"/>',
+    distH: '<rect width="6" height="14" x="4" y="5" rx="2"/><rect width="6" height="10" x="14" y="7" rx="2"/><path d="M17 22v-5"/><path d="M17 7V2"/><path d="M7 22v-3"/><path d="M7 5V2"/>',
+    distV: '<path d="M22 17h-3"/><path d="M22 7h-5"/><path d="M5 17H2"/><path d="M7 7H2"/><rect x="5" y="14" width="14" height="6" rx="2"/><rect x="7" y="4" width="10" height="6" rx="2"/>',
+    samew: '<path d="M3 5v14"/><path d="M21 5v14"/><path d="M7 12h10"/><path d="m10 9-3 3 3 3"/><path d="m14 9 3 3-3 3"/>',
+    sameh: '<path d="M5 3h14"/><path d="M5 21h14"/><path d="M12 7v10"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/>',
+    select: '<path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/>',
+    alignL: '<path d="M21 6H3"/><path d="M15 12H3"/><path d="M17 18H3"/>',
+    alignC: '<path d="M21 6H3"/><path d="M17 12H7"/><path d="M19 18H5"/>',
+    alignR: '<path d="M21 6H3"/><path d="M21 12H9"/><path d="M21 18H7"/>',
+    bold: '<path d="M6 12h9a4 4 0 0 1 0 8H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h7a4 4 0 0 1 0 8"/>',
+    text: '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+    checkbox: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="m9 12 2 2 4-4"/>',
+    radio: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>',
+    image: '<path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/>',
+  };
+  const ic = (name) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ""}</svg>`;
+  // Put an icon (and optional label) on a button. Used instead of textContent so the icon survives relabelling.
+  function setBtn(btn, icon, text) {
+    btn.innerHTML = ic(icon) + (text ? `<span class="lbl">${text}</span>` : "");
+    btn.classList.toggle("iconly", !text);
+  }
+  {
+    const byId = { btnOpen: "open", btnInstall: "install", btnUndo: "undo", btnRedo: "redo", btnSnap: "snap", btnFit: "fit",
+      btnSaveLayout: "save", btnLoadLayout: "upload", btnPreview: "eye", btnSample: "sparkles",
+      btnClearTest: "eraser", btnExport: "download", btnTheme: "moon", btnCopy: "copy", btnPaste: "paste",
+      btnDup: "dup", btnDelete: "trash", };
+    const iconOnly = new Set(["btnUndo", "btnRedo", "btnFit", "btnTheme"]);
+    for (const [id, icon] of Object.entries(byId)) { const b = document.getElementById(id); if (b) setBtn(b, icon, iconOnly.has(id) ? "" : b.textContent.trim()); }
+    setBtn(document.getElementById("btnZoomOut"), "minus", "");
+    setBtn(document.getElementById("btnZoomIn"), "plus", "");
+    document.querySelectorAll("[data-align]").forEach((b) => setBtn(b, b.dataset.align, b.textContent.trim()));
+  }
+
+  // ---------- hover hints: "Title|Description", above the control when there is room, else below ----------
+  const TIPS = {
+    btnOpen: "Open PDF|Choose the PDF to work on. Fields already in it are loaded.",
+    btnInstall: "Install app|Add Rinfields to this computer. It then opens in its own window and works offline.",
+    btnSaveLayout: "Save layout|Download the field positions as a JSON file to reload later.",
+    btnLoadLayout: "Load layout|Apply a saved JSON layout to the open PDF.",
+    btnUndo: "Undo|Ctrl/Cmd+Z", btnRedo: "Redo|Ctrl/Cmd+Shift+Z",
+    btnSnap: "Snap to guides|Snap to other fields, page edges and a 5 pt grid. Click to turn on or off.",
+    btnZoomOut: "Zoom out", btnZoomIn: "Zoom in", btnFit: "Fit page width",
+    btnTheme: "Light / dark mode|Your choice is remembered on this computer.",
+    btnPreview: "Preview|Type into the fields to test how the filled form will look.",
+    btnSample: "Fill sample|Fill every field with sample data.",
+    btnClearTest: "Clear|Empty all test values.",
+    btnExport: "Download fillable PDF|Export the PDF with all the fields as form fields.",
+    btnCopy: "Copy|Ctrl/Cmd+C", btnPaste: "Paste|Ctrl/Cmd+V", btnDup: "Duplicate|Ctrl/Cmd+D",
+    btnDelete: "Delete|Delete or Backspace",
+  };
+  for (const [id, t] of Object.entries(TIPS)) { const b = document.getElementById(id); if (b) b.dataset.tip = t; }
+  document.querySelectorAll("button[title]").forEach((b) => {
+    if (!b.dataset.tip) b.dataset.tip = b.title;
+    b.removeAttribute("title");
+  });
+  const tipEl = document.createElement("div");
+  tipEl.id = "tip";
+  document.body.appendChild(tipEl);
+  function hideTip() { tipEl.style.display = "none"; }
+  function showTip(el) {
+    const [title, desc] = el.dataset.tip.split("|");
+    tipEl.textContent = "";
+    const b = document.createElement("b"); b.textContent = title; tipEl.appendChild(b);
+    if (desc) { const d = document.createElement("span"); d.textContent = desc; tipEl.appendChild(d); }
+    tipEl.style.display = "block";
+    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    let y = r.top - h - 8;
+    if (y < 6) y = r.bottom + 8;
+    tipEl.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px";
+    tipEl.style.top = y + "px";
+  }
+  document.addEventListener("mouseover", (e) => {
+    const el = e.target.closest && e.target.closest("[data-tip]");
+    if (el) showTip(el); else hideTip();
+  });
+  document.addEventListener("mousedown", hideTip, true);
+  document.addEventListener("scroll", hideTip, true);
+
+  // ---------- palettes: a row of icon buttons that drives a hidden <select> ----------
+  function makePalette(selectId, items, opts = {}) {
+    const sel = document.getElementById(selectId);
+    const wrap = document.createElement("div");
+    wrap.className = "palette";
+    wrap.style.setProperty("--n", items.length);
+    const btns = items.map((it) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.value = it.value;
+      b.dataset.tip = it.tip;
+      setBtn(b, it.icon, opts.labels ? it.label : "");
+      b.onclick = () => {
+        if (sel.value === it.value) return;
+        sel.value = it.value;
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      wrap.appendChild(b);
+      return b;
+    });
+    const refresh = () => btns.forEach((b) => { const on = b.dataset.value === sel.value; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+    // keep the palette in step when code assigns select.value
+    const d = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+    Object.defineProperty(sel, "value", { get() { return d.get.call(sel); }, set(v) { d.set.call(sel, v); refresh(); } });
+    sel.addEventListener("change", refresh);
+    sel.classList.add("sr"); sel.tabIndex = -1;
+    sel.insertAdjacentElement("beforebegin", wrap);
+    const row = sel.closest(".row");
+    if (row && opts.stack) row.classList.add("pal");
+    refresh();
+  }
+  makePalette("tool", [
+    { value: "select",   icon: "select",   tip: "Select tool|Drag over empty space to select many fields, then copy, paste, align or delete them." },
+    { value: "text",     icon: "text",     tip: "Text field|Drag on the page to draw a box that your code fills with text." },
+    { value: "checkbox", icon: "checkbox", tip: "Checkbox|Drag to draw a tick box. It exports as an on/off checkbox." },
+    { value: "radio",    icon: "radio",    tip: "Radio option|Drag to draw one choice. Options with the same group name are exclusive." },
+    { value: "image",    icon: "image",    tip: "Image / signature|Drag to draw a box where your code stamps a picture." },
+  ]);
+  makePalette("pKind", [
+    { value: "text",     icon: "text",     label: "Text",     tip: "Text field" },
+    { value: "checkbox", icon: "checkbox", label: "Checkbox", tip: "Checkbox" },
+    { value: "radio",    icon: "radio",    label: "Radio",    tip: "Radio option" },
+    { value: "image",    icon: "image",    label: "Image",    tip: "Image / signature" },
+  ], { labels: true, stack: true });
+  makePalette("pFont", [
+    { value: "Helvetica",      icon: "text", label: "Regular", tip: "Helvetica" },
+    { value: "Helvetica-Bold", icon: "bold", label: "Bold",    tip: "Helvetica Bold" },
+  ], { labels: true, stack: true });
+  makePalette("pAlign", [
+    { value: "left",   icon: "alignL", label: "Left",   tip: "Align text left" },
+    { value: "center", icon: "alignC", label: "Centre", tip: "Align text centre" },
+    { value: "right",  icon: "alignR", label: "Right",  tip: "Align text right" },
+  ], { labels: true, stack: true });
+  const isSel = (id) => state.sel.includes(id);
+  const primaryField = () => state.fields.find((f) => f.id === state.primary) || null;
+  const selectedFields = () => state.fields.filter((f) => isSel(f.id));
+  const fieldName = (f) => (f.kind === "radio" ? f.group : f.name);
+  const snapshot = () => JSON.stringify(state.fields);
+  const toHex = (rgb) => rgb && rgb.length === 3
+    ? "#" + rgb.map((v) => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, "0")).join("")
+    : null;
+  const hexToRgb = (hex) => {
+    const n = parseInt(hex.slice(1), 16);
+    return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+  };
+
+  function styleDefaults(kind) {
+    const boxy = kind === "checkbox" || kind === "radio";
+    return { border: boxy, borderWidth: boxy ? 0.75 : 1, borderColor: "#000000", bg: false, bgColor: "#ffffff", tip: "" };
+  }
+
+  function tagText(f) {
+    if (f.kind === "radio") return `${f.group} = ${f.exportValue}`;
+    if (f.kind === "image") return `[image] ${f.name}`;
+    const base = f.name || "(no name)";
+    return f.tip && f.tip.trim() ? `${base}: ${f.tip.trim()}` : base;
+  }
+
+  function toast(msg, isError) {
+    const s = $("status");
+    s.textContent = msg;
+    s.className = "show" + (isError ? " error" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => (s.className = ""), isError ? 6000 : 2500);
+  }
+
+  function setEnabled(on) {
+    ["btnSaveLayout", "btnLoadLayout", "btnExport", "btnPreview"].forEach((id) => ($(id).disabled = !on));
+  }
+
+  function download(blob, name) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // ---------- undo / redo ----------
+  // A change is recorded as the snapshot taken *before* it. commit() pushes that snapshot
+  // only if something actually changed, so a click that moves nothing adds no undo step.
+  function commit(pre) {
+    state.pending = null;
+    if (pre === null || pre === undefined || pre === snapshot()) return;
+    const top = state.undo[state.undo.length - 1];
+    if (top !== pre) state.undo.push(pre);
+    if (state.undo.length > HISTORY_LIMIT) state.undo.shift();
+    state.redo = [];
+    updateHistoryButtons();
+  }
+
+  function restore(json) {
+    state.fields = JSON.parse(json);
+    state.sel = state.sel.filter((id) => state.fields.some((f) => f.id === id));
+    if (!state.fields.some((f) => f.id === state.primary)) state.primary = state.sel[state.sel.length - 1] ?? null;
+    renderAll();
+    updateHistoryButtons();
+  }
+
+  function undo() {
+    if (!state.undo.length) return;
+    state.redo.push(snapshot());
+    restore(state.undo.pop());
+  }
+
+  function redo() {
+    if (!state.redo.length) return;
+    state.undo.push(snapshot());
+    restore(state.redo.pop());
+  }
+
+  function updateHistoryButtons() {
+    $("btnUndo").disabled = !state.undo.length;
+    $("btnRedo").disabled = !state.redo.length;
+  }
+
+  // ---------- selection ----------
+  function setSelection(ids, primary) {
+    state.sel = ids;
+    state.primary = primary !== undefined ? primary : (ids[ids.length - 1] ?? null);
+    updateFieldClasses();
+    refreshPanel();
+    renderList();
+  }
+
+  function toggleSelect(id) {
+    if (isSel(id)) {
+      const ids = state.sel.filter((x) => x !== id);
+      setSelection(ids, ids[ids.length - 1] ?? null);
+    } else {
+      setSelection([...state.sel, id], id);
+    }
+  }
+
+  function blurActive() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  // ---------- opening a PDF ----------
+  async function openPdf(file) {
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      state.bytes = new Uint8Array(buf);
+      state.fileName = file.name.replace(/\.pdf$/i, "");
+      // isEvalSupported:false blocks CVE-2024-4367 (script run from a crafted PDF font)
+      state.pdfDoc = await pdfjsLib.getDocument({ data: state.bytes.slice(0), isEvalSupported: false }).promise;
+      state.fields = [];
+      state.sel = []; state.primary = null; state.nextId = 1;
+      state.test = {}; setPreview(false);
+      state.clipboard = []; state.pasteCount = 0;
+      state.undo = []; state.redo = [];
+      await buildPages();
+      const imported = await importExistingFields();
+      state.fields = imported.fields;
+      state.nextId = imported.nextId;
+      setEnabled(true);
+      $("empty").hidden = true;
+      renderAll();
+      updateHistoryButtons();
+      const rotated = state.pages.filter((p) => p.rotation % 360 !== 0).map((p) => p.num);
+      const pageText = `${state.pages.length} page${state.pages.length > 1 ? "s" : ""}`;
+      const note = imported.fields.length ? ` Loaded ${imported.fields.length} existing field(s).` : "";
+      const skip = imported.skipped ? ` ${imported.skipped} duplicate text widget(s) skipped.` : "";
+      toast(rotated.length
+        ? `Opened ${state.fileName} (${pageText}). Page(s) ${rotated.join(", ")} are rotated, which this version does not handle well.`
+        : `Opened ${state.fileName} (${pageText}).${note}${skip}`);
+    } catch (err) {
+      console.error(err);
+      toast("Could not open that PDF: " + err.message, true);
+    }
+  }
+
+  // ---------- reading fields that already exist in the PDF ----------
+  async function importExistingFields() {
+    const fields = [];
+    const seenText = new Set();
+    const radioExports = new Map();
+    let nextId = 1, skipped = 0;
+    for (let i = 1; i <= state.pdfDoc.numPages; i++) {
+      const page = await state.pdfDoc.getPage(i);
+      const vp = page.getViewport({ scale: 1 });
+      const anns = await page.getAnnotations();
+      for (const a of anns) {
+        if (a.subtype !== "Widget" || !a.fieldName) continue;
+        if (a.fieldType !== "Tx" && a.fieldType !== "Btn") continue;   // signature fields are left alone
+        const [x1, y1, x2, y2] = vp.convertToViewportRectangle(a.rect);
+        const base = {
+          id: nextId++, page: i - 1,
+          x: Math.min(x1, x2), y: Math.min(y1, y2),
+          w: Math.abs(x2 - x1), h: Math.abs(y2 - y1),
+          size: 8, font: "Helvetica", align: "left", multi: false, value: "",
+        };
+        const bw = a.borderStyle && a.borderStyle.width > 0 ? a.borderStyle.width : 0;
+        const bc = toHex(a.borderColor);
+        const bg = toHex(a.backgroundColor);
+        const common = {
+          border: bw > 0, borderWidth: bw > 0 ? bw : 1, borderColor: bc || "#000000",
+          bg: !!bg, bgColor: bg || "#ffffff",
+          tip: a.alternativeText && a.alternativeText !== a.fieldName ? a.alternativeText : "",
+        };
+        if (a.fieldType === "Tx") {
+          if (seenText.has(a.fieldName)) { skipped++; continue; }
+          seenText.add(a.fieldName);
+          const da = a.defaultAppearanceData || {};
+          fields.push({ ...base, ...common, kind: "text", name: a.fieldName,
+            size: da.fontSize > 0 ? da.fontSize : 8,
+            font: /Bo$|Bold/i.test(da.fontName || "") ? "Helvetica-Bold" : "Helvetica",
+            align: ["left", "center", "right"][a.textAlignment] || "left",
+            multi: !!a.multiLine, value: a.fieldValue || "" });
+        } else if (a.checkBox) {
+          fields.push({ ...base, ...common, kind: "checkbox", name: a.fieldName });
+        } else if (a.radioButton) {
+          const set = radioExports.get(a.fieldName) || new Set();
+          let exp = a.exportValue || a.buttonValue || `Option${set.size + 1}`;
+          while (set.has(exp)) exp += "_";
+          set.add(exp); radioExports.set(a.fieldName, set);
+          fields.push({ ...base, ...common, kind: "radio", name: a.fieldName, group: a.fieldName, exportValue: exp });
+        } else if (a.pushButton) {
+          // Push buttons are imported as image placeholders so an image can be anchored to them
+          if (seenText.has(a.fieldName)) { skipped++; continue; }
+          seenText.add(a.fieldName);
+          fields.push({ ...base, ...common, kind: "image", name: a.fieldName });
+        }
+      }
+    }
+    return { fields, nextId, skipped };
+  }
+
+  // ---------- page rendering ----------
+  async function buildPages() {
+    const token = ++state.renderToken;
+    const host = $("pages");
+    host.innerHTML = "";
+    state.pages = [];
+    const dpr = window.devicePixelRatio || 1;
+    for (let i = 1; i <= state.pdfDoc.numPages; i++) {
+      const page = await state.pdfDoc.getPage(i);
+      if (token !== state.renderToken) return;
+      const v1 = page.getViewport({ scale: 1 });
+      const cssW = v1.width * state.zoom, cssH = v1.height * state.zoom;
+      const el = document.createElement("div");
+      el.className = "page";
+      el.style.width = cssW + "px";
+      el.style.height = cssH + "px";
+      const canvas = document.createElement("canvas");
+      const vp = page.getViewport({ scale: state.zoom * dpr });
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
+      canvas.style.width = cssW + "px";
+      canvas.style.height = cssH + "px";
+      el.appendChild(canvas);
+      const overlay = document.createElement("div");
+      overlay.className = "overlay";
+      el.appendChild(overlay);
+      host.appendChild(el);
+      const info = { num: i, w: v1.width, h: v1.height, rotation: page.rotate || 0, el, overlay, pageNo: i - 1 };
+      state.pages.push(info);
+      wireOverlay(info);
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    }
+    if (token !== state.renderToken) return;
+    $("zoomLbl").textContent = Math.round(state.zoom * 100) + "%";
+    renderAll();
+    buildPreview();
+  }
+
+  function setZoom(z) {
+    const idx = ZOOM_STEPS.findIndex((s) => s >= z - 1e-6);
+    state.zoom = ZOOM_STEPS[idx < 0 ? ZOOM_STEPS.length - 1 : idx];
+    if (state.pdfDoc) buildPages();
+  }
+  $("btnZoomIn").onclick = () => setZoom(ZOOM_STEPS.find((s) => s > state.zoom + 1e-6) || state.zoom);
+  $("btnZoomOut").onclick = () => {
+    const lower = ZOOM_STEPS.filter((s) => s < state.zoom - 1e-6);
+    if (lower.length) { state.zoom = lower[lower.length - 1]; if (state.pdfDoc) buildPages(); }
+  };
+  $("btnFit").onclick = () => {
+    if (!state.pdfDoc) return;
+    const avail = $("viewer").clientWidth - 60;
+    const widest = Math.max(...state.pages.map((p) => p.w));
+    const fit = avail / widest;
+    const steps = ZOOM_STEPS.filter((s) => s <= fit + 1e-6);
+    state.zoom = steps.length ? steps[steps.length - 1] : ZOOM_STEPS[0];
+    buildPages();
+  };
+
+  function pointFromEvent(info, e) {
+    const r = info.overlay.getBoundingClientRect();
+    return { x: (e.clientX - r.left) / state.zoom, y: (e.clientY - r.top) / state.zoom };
+  }
+
+  // ---------- snapping ----------
+  // Edge targets come from other fields on the same page plus the page edges.
+  function targetsFor(page, excludeSelected) {
+    const xs = [0, state.pages[page].w], ys = [0, state.pages[page].h];
+    for (const o of state.fields) {
+      if (o.page !== page || (excludeSelected && isSel(o.id))) continue;
+      xs.push(o.x, o.x + o.w / 2, o.x + o.w);
+      ys.push(o.y, o.y + o.h / 2, o.y + o.h);
+    }
+    return { xs, ys };
+  }
+
+  // Snap a box start (or its far edge) to the nearest target within SNAP_DIST, else to the grid.
+  function snapAxis(start, size, targets, withCentre) {
+    if (!state.snap) return start;
+    const probes = withCentre ? [start, start + size / 2, start + size] : [start];
+    let best = null;
+    for (const p of probes) for (const t of targets) {
+      const d = t - p;
+      if (Math.abs(d) <= SNAP_DIST && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+    }
+    if (best !== null) return start + best;
+    return Math.round(start / GRID) * GRID;
+  }
+
+  function snapEdge(v, targets) {
+    if (!state.snap) return v;
+    let best = null;
+    for (const t of targets) {
+      const d = t - v;
+      if (Math.abs(d) <= SNAP_DIST && (best === null || Math.abs(d) < Math.abs(best))) best = d;
+    }
+    return best !== null ? v + best : Math.round(v / GRID) * GRID;
+  }
+
+  // ---------- wiring drawing on the page ----------
+  // Select every field on this page whose box overlaps the dragged rectangle (page points).
+  function selectInBox(pageNo, box, additive) {
+    const hits = state.fields
+      .filter((f) => f.page === pageNo && f.x < box.x + box.w && f.x + f.w > box.x
+                  && f.y < box.y + box.h && f.y + f.h > box.y)
+      .map((f) => f.id);
+    const ids = additive ? [...new Set([...state.sel, ...hits])] : hits;
+    setSelection(ids, hits.length ? hits[hits.length - 1] : (additive ? state.primary : null));
+  }
+
+  function wireOverlay(info) {
+    const ov = info.overlay;
+    ov.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      blurActive();
+      const boxSelect = $("tool").value === "select" || e.shiftKey;
+      const additive = e.ctrlKey || e.metaKey;
+      if (!e.shiftKey && !additive) setSelection([], null);
+      const start = pointFromEvent(info, e);
+      const ghost = document.createElement("div");
+      ghost.className = "ghost";
+      ov.appendChild(ghost);
+      let box = null;
+      const move = (ev) => {
+        const p = pointFromEvent(info, ev);
+        const x0 = clamp(Math.min(start.x, p.x), 0, info.w), x1 = clamp(Math.max(start.x, p.x), 0, info.w);
+        const y0 = clamp(Math.min(start.y, p.y), 0, info.h), y1 = clamp(Math.max(start.y, p.y), 0, info.h);
+        Object.assign(ghost.style, { left: x0 * state.zoom + "px", top: y0 * state.zoom + "px",
+          width: (x1 - x0) * state.zoom + "px", height: (y1 - y0) * state.zoom + "px" });
+        box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+      };
+      const up = () => {
+        window.removeEventListener("mousemove", move);
+        window.removeEventListener("mouseup", up);
+        ghost.remove();
+        if (boxSelect) {
+          if (box && box.w >= 2 && box.h >= 2) selectInBox(info.pageNo, box, additive);
+        } else if (box && box.w >= 4 && box.h >= 4) {
+          createField(info.pageNo, box);
+        }
+      };
+      window.addEventListener("mousemove", move);
+      window.addEventListener("mouseup", up);
+    });
+  }
+
+  function uniqueName(base) {
+    let n = 1, name = base;
+    const taken = new Set(state.fields.filter((f) => f.kind !== "radio").map((f) => f.name));
+    while (taken.has(name)) name = base + "_" + (++n);
+    return name;
+  }
+
+  function radioGroupForNew() {
+    const lastRadio = [...state.fields].reverse().find((f) => f.kind === "radio");
+    if (lastRadio) return lastRadio.group;
+    const groups = new Set(state.fields.map(fieldName));
+    let n = 1; while (groups.has("Radio" + n)) n++;
+    return "Radio" + n;
+  }
+
+  function createField(pageNo, box) {
+    const kind = $("tool").value;
+    const pre = snapshot();
+    const f = {
+      id: state.nextId++, kind, page: pageNo,
+      x: box.x, y: box.y, w: box.w, h: box.h,
+      name: "", size: 8, font: "Helvetica", align: "left", multi: false,
+      value: "", ...styleDefaults(kind),
+    };
+    if (kind === "text") {
+      f.name = uniqueName("field");
+      f.size = Math.max(6, Math.min(14, Math.round(box.h * 0.55 * 2) / 2));
+      f.multi = box.h > 26;
+    } else if (kind === "checkbox") {
+      f.name = uniqueName("check");
+    } else if (kind === "image") {
+      f.name = uniqueName("sig");
+    } else if (kind === "radio") {
+      f.group = radioGroupForNew();
+      const used = new Set(state.fields.filter((o) => o.kind === "radio" && o.group === f.group).map((o) => o.exportValue));
+      let n = used.size + 1; while (used.has("Option" + n)) n++;
+      f.exportValue = "Option" + n;
+    }
+    state.fields.push(f);
+    commit(pre);
+    state.pending = pre;   // the next panel edit (e.g. typing the name) joins this step
+    setSelection([f.id], f.id);
+    renderAll();
+  }
+
+  // ---------- rendering fields ----------
+  function renderAll() {
+    state.pages.forEach((p) => p.overlay.querySelectorAll(".fld").forEach((n) => n.remove()));
+    state.fields.forEach(renderField);
+    updateFieldClasses();
+    refreshPanel();
+    renderList();
+  }
+
+  function renderField(f) {
+    const info = state.pages[f.page];
+    if (!info) return;
+    const el = document.createElement("div");
+    el.className = "fld";
+    el.dataset.id = f.id;
+    el.dataset.kind = f.kind;
+    el.innerHTML = '<span class="tag"></span><div class="txt"></div><div class="rh"></div>';
+    info.overlay.appendChild(el);
+    positionField(el, f);
+
+    el.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.stopPropagation(); e.preventDefault();
+      blurActive();
+      if (e.target.classList.contains("rh")) {
+        if (!isSel(f.id)) setSelection([f.id], f.id);
+        startResize(e, f);
+        return;
+      }
+      if (e.shiftKey || e.ctrlKey || e.metaKey) {
+        toggleSelect(f.id);
+        if (!isSel(f.id)) return;
+      } else if (!isSel(f.id)) {
+        setSelection([f.id], f.id);
+      } else if (state.primary !== f.id) {
+        state.primary = f.id; updateFieldClasses(); refreshPanel();
+      }
+      startMove(e, !(e.shiftKey || e.ctrlKey || e.metaKey) && state.sel.length > 1 ? f.id : null);
+    });
+    el.addEventListener("dblclick", (e) => { e.stopPropagation(); $("pName").focus(); $("pName").select(); });
+  }
+
+  function positionField(el, f) {
+    const z = state.zoom;
+    el.style.left = f.x * z + "px";
+    el.style.top = f.y * z + "px";
+    el.style.width = f.w * z + "px";
+    el.style.height = f.h * z + "px";
+    el.style.fontSize = f.size * z + "px";
+    el.style.fontWeight = f.font === "Helvetica-Bold" ? "700" : "400";
+    el.style.textAlign = f.align;
+    el.style.whiteSpace = f.multi ? "pre-wrap" : "nowrap";
+    el.style.border = f.border ? `${f.borderWidth * z}px solid ${f.borderColor}` : "1px dashed rgba(176,96,122,.75)";
+    el.style.background = f.bg ? f.bgColor : "transparent";
+    el.dataset.kind = f.kind;
+    const txt = el.querySelector(".txt");
+    txt.textContent = f.kind === "checkbox" ? "☐" : f.kind === "radio" ? "◉ " + f.exportValue
+      : f.kind === "image" ? "IMAGE" : "";
+    el.querySelector(".tag").textContent = tagText(f);
+  }
+
+  function fieldEl(id) {
+    return document.querySelector(`.fld[data-id="${id}"]`);
+  }
+
+  function updateFieldClasses() {
+    document.querySelectorAll(".fld").forEach((el) => {
+      const id = Number(el.dataset.id);
+      el.classList.toggle("sel", id === state.primary);
+      el.classList.toggle("multi", isSel(id) && id !== state.primary);
+    });
+  }
+
+  // Dragging moves every selected field together; snapping uses the primary field.
+  function startMove(e, collapseTo) {
+    const pre = snapshot();
+    const origin = new Map(selectedFields().map((f) => [f.id, { x: f.x, y: f.y }]));
+    const prim = primaryField();
+    if (!prim) return;
+    const sx = e.clientX, sy = e.clientY;
+    let moved = false;
+    const mv = (ev) => {
+      const dx = (ev.clientX - sx) / state.zoom, dy = (ev.clientY - sy) / state.zoom;
+      if (!moved && Math.hypot(dx, dy) < 2) return;
+      moved = true;
+      const po = origin.get(prim.id);
+      const info = state.pages[prim.page];
+      const t = targetsFor(prim.page, true);
+      const nx = snapAxis(clamp(po.x + dx, 0, info.w - prim.w), prim.w, t.xs, true);
+      const ny = snapAxis(clamp(po.y + dy, 0, info.h - prim.h), prim.h, t.ys, true);
+      const ddx = nx - po.x, ddy = ny - po.y;
+      for (const f of state.fields) {
+        if (!origin.has(f.id)) continue;
+        const o = origin.get(f.id), pg = state.pages[f.page];
+        f.x = clamp(o.x + ddx, 0, pg.w - f.w);
+        f.y = clamp(o.y + ddy, 0, pg.h - f.h);
+        const el = fieldEl(f.id); if (el) positionField(el, f);
+      }
+      syncPanelValues();
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", mv);
+      window.removeEventListener("mouseup", up);
+      if (moved) commit(pre);
+      else if (collapseTo !== null) setSelection([collapseTo], collapseTo);
+      refreshPanel();
+      renderList();
+    };
+    window.addEventListener("mousemove", mv);
+    window.addEventListener("mouseup", up);
+  }
+
+  function startResize(e, f) {
+    const pre = snapshot();
+    const orig = { x: f.x, y: f.y, w: f.w, h: f.h };
+    const info = state.pages[f.page];
+    const sx = e.clientX, sy = e.clientY;
+    const mv = (ev) => {
+      const dx = (ev.clientX - sx) / state.zoom, dy = (ev.clientY - sy) / state.zoom;
+      const t = targetsFor(f.page, true);
+      const right = snapEdge(clamp(orig.x + orig.w + dx, 0, info.w), t.xs);
+      const bottom = snapEdge(clamp(orig.y + orig.h + dy, 0, info.h), t.ys);
+      f.w = Math.max(MIN_SIZE, right - orig.x);
+      f.h = Math.max(MIN_SIZE, bottom - orig.y);
+      const el = fieldEl(f.id); if (el) positionField(el, f);
+      syncPanelValues();
+    };
+    const up = () => {
+      window.removeEventListener("mousemove", mv);
+      window.removeEventListener("mouseup", up);
+      if (f.w !== orig.w || f.h !== orig.h) commit(pre);
+      refreshPanel();
+      renderList();
+    };
+    window.addEventListener("mousemove", mv);
+    window.addEventListener("mouseup", up);
+  }
+
+  // ---------- align / distribute ----------
+  function alignSelection(op) {
+    const sel = selectedFields();
+    if (sel.length < 2) return;
+    if (new Set(sel.map((f) => f.page)).size > 1) { toast("Align works on fields on the same page.", true); return; }
+    const ref = primaryField() || sel[0];
+    const pre = snapshot();
+    const L = Math.min(...sel.map((f) => f.x)), R = Math.max(...sel.map((f) => f.x + f.w));
+    const T = Math.min(...sel.map((f) => f.y)), B = Math.max(...sel.map((f) => f.y + f.h));
+    const cx = sel.reduce((s, f) => s + f.x + f.w / 2, 0) / sel.length;
+    const cy = sel.reduce((s, f) => s + f.y + f.h / 2, 0) / sel.length;
+    switch (op) {
+      case "left": sel.forEach((f) => (f.x = L)); break;
+      case "right": sel.forEach((f) => (f.x = R - f.w)); break;
+      case "hcenter": sel.forEach((f) => (f.x = cx - f.w / 2)); break;
+      case "top": sel.forEach((f) => (f.y = T)); break;
+      case "bottom": sel.forEach((f) => (f.y = B - f.h)); break;
+      case "vcenter": sel.forEach((f) => (f.y = cy - f.h / 2)); break;
+      case "samew": sel.forEach((f) => (f.w = ref.w)); break;
+      case "sameh": sel.forEach((f) => (f.h = ref.h)); break;
+      case "distH": distribute(sel, "x", "w"); break;
+      case "distV": distribute(sel, "y", "h"); break;
+    }
+    commit(pre);
+    renderAll();
+  }
+
+  // Keep the first and last field where they are and space the middle ones evenly.
+  function distribute(sel, pos, size) {
+    if (sel.length < 3) { toast("Space across/down needs three or more fields.", true); return; }
+    const list = [...sel].sort((a, b) => a[pos] - b[pos]);
+    const first = list[0], last = list[list.length - 1];
+    const total = last[pos] + last[size] - first[pos];
+    const used = list.reduce((s, f) => s + f[size], 0);
+    const gap = (total - used) / (list.length - 1);
+    let cursor = first[pos];
+    list.forEach((f) => { f[pos] = cursor; cursor += f[size] + gap; });
+  }
+
+  // ---------- keyboard ----------
+  document.addEventListener("keydown", (e) => {
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    if (document.querySelector("dialog[open]") || state.preview) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && !e.altKey) {
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); return; }
+      if ((k === "z" && e.shiftKey) || k === "y") { e.preventDefault(); redo(); return; }
+      if (k === "a") { e.preventDefault(); setSelection(state.fields.filter((f) => f.page === (primaryField() ? primaryField().page : 0)).map((f) => f.id)); return; }
+      if (k === "c" && state.sel.length) { e.preventDefault(); copySelected(); return; }
+      if (k === "v" && state.clipboard.length) { e.preventDefault(); pasteClipboard(); return; }
+      if (k === "d" && state.sel.length) { e.preventDefault(); duplicateSelected(); return; }
+    }
+    if (!state.sel.length) return;
+    if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); deleteSelected(); return; }
+    const step = e.shiftKey ? 10 : 1;
+    const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+    if (moves[e.key]) {
+      e.preventDefault();
+      const pre = snapshot();
+      const [dx, dy] = moves[e.key];
+      for (const f of selectedFields()) {
+        const pg = state.pages[f.page];
+        f.x = clamp(f.x + dx, 0, pg.w - f.w);
+        f.y = clamp(f.y + dy, 0, pg.h - f.h);
+        const el = fieldEl(f.id); if (el) positionField(el, f);
+      }
+      commit(pre);
+      syncPanelValues();
+    }
+  });
+
+  // ---------- copy / paste / duplicate ----------
+  function copySelected() {
+    const sel = selectedFields();
+    if (!sel.length) return false;
+    state.clipboard = clone(sel);
+    state.pasteCount = 0;
+    updateClipboardButtons();
+    toast(`Copied ${sel.length} field(s). Paste with Ctrl/Cmd+V.`);
+    return true;
+  }
+
+  function pasteClipboard() {
+    if (!state.clipboard.length) return;
+    const pre = snapshot();
+    state.pasteCount++;
+    const off = 12 * state.pasteCount;
+    const newIds = [];
+    for (const src of state.clipboard) {
+      const info = state.pages[src.page];
+      if (!info) continue;
+      const f = {
+        ...src,
+        id: state.nextId++,
+        name: src.kind === "radio" ? src.name : uniqueName((src.name || src.kind).replace(/_\d+$/, "") || "field"),
+        value: "",
+        x: clamp(src.x + off, 0, info.w - src.w),
+        y: clamp(src.y + off, 0, info.h - src.h),
+      };
+      if (src.kind === "radio") {
+        const used = new Set(state.fields.filter((o) => o.kind === "radio" && o.group === f.group).map((o) => o.exportValue));
+        let exp = src.exportValue; while (used.has(exp)) exp += "_";
+        f.exportValue = exp;
+      }
+      state.fields.push(f);
+      newIds.push(f.id);
+    }
+    commit(pre);
+    setSelection(newIds, newIds[newIds.length - 1] ?? null);
+    renderAll();
+  }
+
+  function duplicateSelected() {
+    if (copySelected()) pasteClipboard();
+  }
+
+  function deleteSelected() {
+    if (!state.sel.length) return;
+    const pre = snapshot();
+    state.fields = state.fields.filter((f) => !isSel(f.id));
+    commit(pre);
+    setSelection([], null);
+    renderAll();
+  }
+
+  function updateClipboardButtons() {
+    $("btnPaste").disabled = !state.clipboard.length;
+  }
+
+  $("btnCopy").onclick = () => copySelected();
+  $("btnPaste").onclick = () => pasteClipboard();
+  $("btnDup").onclick = () => duplicateSelected();
+  $("btnDelete").onclick = () => deleteSelected();
+  $("btnUndo").onclick = undo;
+  $("btnRedo").onclick = redo;
+  $("btnSnap").onclick = () => {
+    state.snap = !state.snap;
+    setBtn($("btnSnap"), "snap", "Snap: " + (state.snap ? "on" : "off"));
+  };
+  document.querySelectorAll("[data-align]").forEach((b) => (b.onclick = () => alignSelection(b.dataset.align)));
+
+  // ---------- side panel ----------
+  function refreshPanel() {
+    const f = primaryField();
+    const many = state.sel.length > 1;
+    $("noSel").hidden = !!f;
+    $("propForm").hidden = !f;
+    $("alignBar").hidden = !many;
+    $("selCount").textContent = many ? `(${state.sel.length} selected)` : "";
+    $("btnPaste").disabled = !state.clipboard.length;
+    syncPanelValues();
+    renderList();
+  }
+
+  function syncPanelValues() {
+    const f = primaryField();
+    if (!f) return;
+    const r2 = (v) => +Number(v).toFixed(2);
+    const sels = selFields(), many = sels.length > 1;
+    $("propTitle").textContent = many ? `${sels.length} fields selected` : "Selected field";
+    $("multiNote").hidden = !many;
+    $("pKind").value = new Set(sels.map((x) => x.kind)).size > 1 ? "" : f.kind;   // "" = mixed kinds, nothing highlighted
+    $("lblName").textContent = f.kind === "radio" ? "Group" : "Name";
+    $("pName").value = fieldName(f);
+    $("pExp").value = f.exportValue || "";
+    $("pTip").value = f.tip || "";
+    $("pFont").value = f.font;
+    $("pSize").value = f.size;
+    $("pAlign").value = f.align;
+    $("pMulti").checked = !!f.multi;
+    $("pBorder").checked = !!f.border;
+    $("pBW").value = f.borderWidth; $("pBW").disabled = !f.border;
+    $("pBC").value = f.borderColor; $("pBC").disabled = !f.border;
+    $("pBg").checked = !!f.bg;
+    $("pBgC").value = f.bgColor; $("pBgC").disabled = !f.bg;
+    $("pX").value = r2(f.x); $("pY").value = r2(f.y);
+    $("pW").value = r2(f.w); $("pH").value = r2(f.h);
+    document.querySelectorAll("#propForm .tx").forEach((r) => (r.hidden = !sels.some((x) => x.kind === "text")));
+    document.querySelectorAll("#propForm .one").forEach((r) => (r.hidden = many));
+    document.querySelectorAll("#propForm .grp").forEach((r) => (r.hidden = many || f.kind !== "radio"));
+    validateNameInput();
+  }
+
+  // Problems with one field's name (and radio option value), shown in the panel and used on export.
+  function fieldProblem(f) {
+    const name = fieldName(f);
+    if (!name) return f.kind === "radio" ? "Group name is required." : "Name is required.";
+    if (!NAME_RE.test(name)) return "Use letters, digits, _ and . (start with a letter or _).";
+    if (f.kind === "radio") {
+      if (!f.exportValue || !f.exportValue.trim()) return "Option value is required.";
+    }
+    for (const o of state.fields) {
+      if (o.id === f.id) continue;
+      const oName = fieldName(o);
+      if (oName !== name) continue;
+      if (f.kind === "radio" && o.kind === "radio") {
+        if (o.exportValue === f.exportValue) return "Another option in this group has the same value.";
+        continue;
+      }
+      if (f.kind === "radio" || o.kind === "radio") return "This name is already used by a radio group.";
+      return "Another field already uses this name.";
+    }
+    return "";
+  }
+
+  function validateNameInput() {
+    const f = primaryField();
+    if (!f) return true;
+    const msg = fieldProblem(f);
+    $("nameErr").textContent = msg;
+    $("pName").classList.toggle("bad", !!msg && !(f.kind === "radio" && msg.startsWith("Option")));
+    return !msg;
+  }
+
+  const selFields = () => state.fields.filter((f) => isSel(f.id));
+
+  // Change the kind of one or many fields. Several fields turning into radio options share one group,
+  // numbered in reading order (top to bottom, left to right).
+  function applyKind(targets, kind) {
+    let group = null;
+    if (kind === "radio") {
+      const existing = targets.find((f) => f.kind === "radio");
+      group = existing ? existing.group : radioGroupForNew();
+    }
+    const changing = targets.filter((f) => f.kind !== kind).sort((a, b) => a.page - b.page || a.y - b.y || a.x - b.x);
+    for (const f of changing) {
+      const old = f.kind;
+      if (old === "radio" && !f.name) f.name = [f.group, f.exportValue].filter(Boolean).join("_");
+      f.kind = kind;
+      if (kind === "radio") {
+        f.group = group;
+        const used = new Set(state.fields.filter((o) => o !== f && o.kind === "radio" && o.group === group).map((o) => o.exportValue));
+        let n = 1; while (used.has("Option" + n)) n++;
+        f.exportValue = "Option" + n;
+      }
+      const d = styleDefaults(kind);
+      f.border = d.border; f.borderWidth = d.borderWidth;
+      if (kind !== "text") f.multi = false;
+    }
+    renderAll();
+  }
+
+  // shared = the control also applies to every selected field; applyMany handles the group as a whole.
+  function bindProp(id, apply, shared = false, applyMany = null) {
+    const el = $(id);
+    const begin = () => { if (state.pending === null) state.pending = snapshot(); };
+    el.addEventListener("pointerdown", begin);
+    el.addEventListener("focus", begin);
+    el.addEventListener("input", () => {
+      begin();
+      const f = primaryField(); if (!f) return;
+      const targets = shared && state.sel.length > 1 ? selFields() : [f];
+      if (applyMany) applyMany(targets, el); else targets.forEach((t) => apply(t, el));
+      targets.forEach((t) => { const node = fieldEl(t.id); if (node) positionField(node, t); });
+      validateNameInput();
+      renderList();
+    });
+    el.addEventListener("change", () => {
+      commit(state.pending);
+      state.pending = null;
+      refreshPanel();
+    });
+    el.addEventListener("blur", () => {
+      if (state.pending !== null) { commit(state.pending); state.pending = null; }
+    });
+  }
+
+  bindProp("pKind", (f, el) => applyKind([f], el.value), true, (ts, el) => applyKind(ts, el.value));
+  bindProp("pName", (f, el) => {
+    const raw = el.value.replace(/[^A-Za-z0-9_.]/g, "_");
+    if (raw !== el.value) el.value = raw;
+    if (f.kind === "radio") f.group = raw; else f.name = raw;
+  });
+  bindProp("pExp", (f, el) => { f.exportValue = el.value.trim(); });
+  bindProp("pTip", (f, el) => { f.tip = el.value; });
+  const textOnly = (fn) => (f, el) => { if (f.kind === "text") fn(f, el); };
+  bindProp("pFont", textOnly((f, el) => { f.font = el.value; }), true);
+  bindProp("pSize", textOnly((f, el) => { const v = parseFloat(el.value); if (v > 0) f.size = Math.min(72, v); }), true);
+  bindProp("pAlign", textOnly((f, el) => { f.align = el.value; }), true);
+  bindProp("pMulti", textOnly((f, el) => { f.multi = el.checked; }), true);
+  bindProp("pBorder", (f, el) => { f.border = el.checked; }, true);
+  bindProp("pBW", (f, el) => { const v = parseFloat(el.value); if (v >= 0.25) f.borderWidth = Math.min(10, v); }, true);
+  bindProp("pBC", (f, el) => { f.borderColor = el.value; }, true);
+  bindProp("pBg", (f, el) => { f.bg = el.checked; }, true);
+  bindProp("pBgC", (f, el) => { f.bgColor = el.value; }, true);
+  bindProp("pX", (f, el) => { const v = parseFloat(el.value); if (!isNaN(v)) f.x = clamp(v, 0, state.pages[f.page].w - f.w); });
+  bindProp("pY", (f, el) => { const v = parseFloat(el.value); if (!isNaN(v)) f.y = clamp(v, 0, state.pages[f.page].h - f.h); });
+  bindProp("pW", (f, el) => { const v = parseFloat(el.value); if (v >= MIN_SIZE) f.w = Math.min(v, state.pages[f.page].w - f.x); });
+  bindProp("pH", (f, el) => { const v = parseFloat(el.value); if (v >= MIN_SIZE) f.h = Math.min(v, state.pages[f.page].h - f.y); });
+
+  // ---------- list ----------
+  function renderList() {
+    const list = $("list");
+    list.innerHTML = "";
+    state.fields.forEach((f) => {
+      const li = document.createElement("li");
+      li.className = f.id === state.primary ? "sel" : (isSel(f.id) ? "multi" : "");
+      const n = document.createElement("span");
+      n.className = "kind";
+      n.innerHTML = ic(f.kind);
+      const nm = document.createElement("span");
+      nm.textContent = (f.kind === "radio" ? `${f.group} · ${f.exportValue}` : fieldName(f) || "(no name)");
+      n.appendChild(nm);
+      const p = document.createElement("span");
+      p.className = "p";
+      p.textContent = `${f.kind} · p.${f.page + 1}`;
+      li.append(n, p);
+      li.onclick = (e) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) toggleSelect(f.id);
+        else setSelection([f.id], f.id);
+      };
+      list.appendChild(li);
+    });
+    $("count").textContent = state.fields.length ? `(${state.fields.length})` : "";
+    $("listEmpty").hidden = state.fields.length > 0;
+    list.hidden = state.fields.length === 0;
+  }
+
+  // ---------- layout save / load ----------
+  $("btnSaveLayout").onclick = () => {
+    const data = {
+      format: "pdf-field-designer-layout", version: 2,
+      source: state.fileName + ".pdf", pages: state.pages.length,
+      fields: state.fields.map((f) => ({
+        kind: f.kind, page: f.page + 1, name: f.name || "", group: f.group || "", exportValue: f.exportValue || "",
+        x: f.x, y: f.y, w: f.w, h: f.h, size: f.size, font: f.font, align: f.align, multi: f.multi,
+        border: f.border, borderWidth: f.borderWidth, borderColor: f.borderColor,
+        bg: f.bg, bgColor: f.bgColor, tip: f.tip || "",
+      })),
+    };
+    download(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }), state.fileName + "_layout.json");
+  };
+
+  $("btnLoadLayout").onclick = () => $("layoutIn").click();
+  $("layoutIn").onchange = async (e) => {
+    const file = e.target.files[0]; e.target.value = ""; if (!file) return;
+    try {
+      const data = JSON.parse(await file.text());
+      if (!Array.isArray(data.fields)) throw new Error("no 'fields' list in this file");
+      const pre = snapshot();
+      let id = state.nextId;
+      const loaded = data.fields.map((f) => {
+        const pageNo = Number(f.page) - 1;
+        if (!(pageNo >= 0 && pageNo < state.pages.length)) throw new Error(`field ${f.name}: page ${f.page} does not exist in this PDF`);
+        const kind = KINDS.includes(f.kind) ? f.kind : "text";
+        const color = (c) => (HEX_RE.test(c) ? c : "#000000");
+        return {
+          id: id++, kind, page: pageNo,
+          name: kind === "radio" ? "" : String(f.name || ""),
+          group: kind === "radio" ? String(f.group || f.name || "") : "",
+          exportValue: kind === "radio" ? String(f.exportValue || "Option") : "",
+          x: +f.x, y: +f.y, w: +f.w, h: +f.h,
+          size: +f.size || 8, font: f.font === "Helvetica-Bold" ? "Helvetica-Bold" : "Helvetica",
+          align: ["left", "center", "right"].includes(f.align) ? f.align : "left",
+          multi: kind === "text" && !!f.multi, value: "",
+          border: !!f.border, borderWidth: +f.borderWidth || 1, borderColor: color(f.borderColor),
+          bg: !!f.bg, bgColor: HEX_RE.test(f.bgColor) ? f.bgColor : "#ffffff",
+          tip: String(f.tip || ""),
+        };
+      });
+      state.nextId = id;
+      const bad = loaded.map((f) => [f, fieldProblem(f)]).find(([, p]) => p);
+      if (bad) throw new Error(`field "${fieldName(bad[0])}": ${bad[1]}`);
+      state.fields = loaded;
+      commit(pre);
+      setSelection([], null);
+      renderAll();
+      toast(`Loaded ${loaded.length} field(s).`);
+    } catch (err) {
+      toast("Could not load layout: " + err.message, true);
+    }
+  };
+
+  // Rename a radio widget's on-state (the key in /AP /N that is not "Off") to the export value.
+  function renameOnState(doc, widget, value) {
+    const { PDFName } = PDFLib;
+    const ap = doc.context.lookup(widget.dict.get(PDFName.of("AP")));
+    const normal = doc.context.lookup(ap.get(PDFName.of("N")));
+    for (const [key, val] of normal.entries()) {
+      if (key.decodeText() !== "Off") {
+        normal.delete(key);
+        normal.set(PDFName.of(value), val);
+        break;
+      }
+    }
+    widget.dict.set(PDFName.of("AS"), PDFName.of("Off"));
+  }
+
+  // ---------- export a fillable PDF ----------
+  $("btnExport").onclick = async () => {
+    try {
+      if (!state.fields.length) throw new Error("Add at least one field first.");
+      for (const f of state.fields) {
+        const p = fieldProblem(f);
+        if (p) throw new Error(`field "${fieldName(f) || "(no name)"}": ${p}`);
+      }
+      const { PDFDocument, StandardFonts, TextAlignment, PDFName, PDFString, PDFTextField, PDFCheckBox, PDFRadioGroup, PDFButton } = PDFLib;
+      const doc = await PDFDocument.load(state.bytes.slice(0), { ignoreEncryption: true });
+      const form = doc.getForm();
+
+      // Remove the fields this designer manages, then recreate them from the list.
+      // Signature fields and dropdowns are left as they are.
+      for (const old of form.getFields()) {
+        if (old instanceof PDFTextField || old instanceof PDFCheckBox || old instanceof PDFRadioGroup || old instanceof PDFButton) {
+          form.removeField(old);
+        }
+      }
+
+      const fonts = {
+        "Helvetica": await doc.embedFont(StandardFonts.Helvetica),
+        "Helvetica-Bold": await doc.embedFont(StandardFonts.HelveticaBold),
+      };
+      const fontKey = { "Helvetica": "Helv", "Helvetica-Bold": "HeBo" };
+      const drRef = form.acroForm.dict.get(PDFName.of("DR"));
+      let dr = drRef ? doc.context.lookup(drRef) : null;
+      if (!dr) { dr = doc.context.obj({}); form.acroForm.dict.set(PDFName.of("DR"), dr); }
+      const fontRef = dr.get(PDFName.of("Font"));
+      let drFonts = fontRef ? doc.context.lookup(fontRef) : null;
+      if (!drFonts) { drFonts = doc.context.obj({}); dr.set(PDFName.of("Font"), drFonts); }
+      drFonts.set(PDFName.of("Helv"), fonts["Helvetica"].ref);
+      drFonts.set(PDFName.of("HeBo"), fonts["Helvetica-Bold"].ref);
+      if (!form.acroForm.dict.get(PDFName.of("DA"))) {
+        form.acroForm.dict.set(PDFName.of("DA"), PDFString.of("/Helv 0 Tf 0 g"));
+      }
+      const align = { left: TextAlignment.Left, center: TextAlignment.Center, right: TextAlignment.Right };
+      const radioGroups = new Map();
+
+      for (const f of state.fields) {
+        const page = doc.getPage(f.page);
+        const ph = page.getHeight();
+        const box = {
+          x: f.x, y: ph - f.y - f.h, width: f.w, height: f.h,
+          borderWidth: f.border ? f.borderWidth : 0,
+          borderColor: f.border ? hexToRgb(f.borderColor) : undefined,
+          backgroundColor: f.bg ? hexToRgb(f.bgColor) : undefined,
+        };
+        if (f.kind === "text") {
+          const tf = form.createTextField(f.name);
+          tf.acroField.dict.set(PDFName.of("DA"), PDFString.of(`/${fontKey[f.font]} ${f.size} Tf 0 g`));
+          if (f.multi) tf.enableMultiline();
+          tf.addToPage(page, { ...box, font: fonts[f.font] });
+          if (f.value) tf.setText(f.value);
+          tf.setAlignment(align[f.align]);
+          tf.updateAppearances(fonts[f.font]);
+          if (f.tip || f.name) tf.acroField.dict.set(PDFName.of("TU"), PDFString.of((f.tip || f.name).trim()));
+        } else if (f.kind === "checkbox") {
+          const cb = form.createCheckBox(f.name);
+          cb.addToPage(page, box);
+          if (f.tip || f.name) cb.acroField.dict.set(PDFName.of("TU"), PDFString.of((f.tip || f.name).trim()));
+        } else if (f.kind === "image") {
+          const btn = form.createButton(f.name);
+          // pdf-lib push buttons take their caption first; an image placeholder has no caption
+          btn.addToPage("", page, { ...box, font: fonts["Helvetica"] });
+          if (f.tip || f.name) btn.acroField.dict.set(PDFName.of("TU"), PDFString.of((f.tip || f.name).trim()));
+        } else if (f.kind === "radio") {
+          if (!radioGroups.has(f.group)) radioGroups.set(f.group, form.createRadioGroup(f.group));
+          const rg = radioGroups.get(f.group);
+          rg.addOptionToPage(f.exportValue, page, box);
+          // pdf-lib names the on-state "0", "1"... Rename it to the export value so the value a
+          // filler sets (e.g. "Yes") is the same name the PDF uses for the selected state.
+          renameOnState(doc, rg.acroField.getWidgets().slice(-1)[0], f.exportValue);
+          if (f.tip) rg.acroField.dict.set(PDFName.of("TU"), PDFString.of(f.tip.trim()));
+        }
+      }
+      // The on-state names now carry the values, so the index-based /Opt list is not needed
+      for (const rg of radioGroups.values()) rg.acroField.dict.delete(PDFName.of("Opt"));
+      const out = await doc.save();
+      download(new Blob([out], { type: "application/pdf" }), state.fileName + "_fillable.pdf");
+      toast(`Saved ${state.fileName}_fillable.pdf with ${state.fields.length} field(s).`);
+    } catch (err) {
+      console.error(err);
+      toast("Export failed: " + err.message, true);
+    }
+  };
+
+  // ---------- open buttons ----------
+  $("btnOpen").onclick = () => $("fileIn").click();
+  $("fileIn").onchange = (e) => { openPdf(e.target.files[0]); e.target.value = ""; };
+  $("fileIn2").onchange = (e) => { openPdf(e.target.files[0]); e.target.value = ""; };
+
+  // ---------- installable app (PWA) ----------
+  // Only active when served over http(s); opened straight from disk (file://) the page works as before.
+  if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  }
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; $("btnInstall").hidden = false; });
+  window.addEventListener("appinstalled", () => { installEvt = null; $("btnInstall").hidden = true; });
+  $("btnInstall").onclick = async () => {
+    if (!installEvt) return;
+    installEvt.prompt();
+    try { await installEvt.userChoice; } catch (_) {}
+    installEvt = null; $("btnInstall").hidden = true;
+  };
+  // "Open with Rinfields" from the file explorer (Chromium desktop, once installed)
+  if ("launchQueue" in window) {
+    window.launchQueue.setConsumer(async (params) => {
+      const h = params.files && params.files[0];
+      if (!h) return;
+      try { openPdf(await h.getFile()); } catch (err) { toast("Could not open the file: " + err.message, true); }
+    });
+  }
+  document.querySelector("#empty label").onclick = () => $("fileIn2").click();
+  $("viewer").addEventListener("mousedown", (e) => {
+    if (e.target.id === "viewer" || e.target.id === "pages") setSelection([], null);
+  });
+
+  // ---------- preview / test fill ----------
+  // Live inputs laid over the page so you can see how a filled form will look.
+  // Values live only in memory and are never written to the PDF or the layout.
+  state.preview = false; state.test = {};
+  const SAMPLE_SIG = "data:image/svg+xml;utf8," + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 80"><path d="M10 55 C30 5 45 5 40 40 S70 70 85 30 S110 10 120 45 S150 60 190 20" fill="none" stroke="#1a2a6c" stroke-width="3" stroke-linecap="round"/></svg>');
+
+  function setPreview(on) {
+    state.preview = !!on;
+    document.body.classList.toggle("previewing", state.preview);
+    setBtn($("btnPreview"), state.preview ? "pencil" : "eye", state.preview ? "Back to editing" : "Preview");
+    $("btnPreview").classList.toggle("primary", state.preview);
+    $("btnSample").hidden = $("btnClearTest").hidden = !state.preview;
+    buildPreview();
+    if (state.preview) toast("Preview: click a field and type. Nothing here is saved to the PDF.");
+  }
+
+  function buildPreview() {
+    state.pages.forEach((p) => p.el.querySelectorAll(".pv").forEach((n) => n.remove()));
+    if (!state.preview) return;
+    for (const p of state.pages) {
+      const layer = document.createElement("div");
+      layer.className = "pv";
+      p.el.appendChild(layer);
+      state.fields.filter((f) => f.page === p.pageNo).forEach((f) => layer.appendChild(previewControl(f)));
+    }
+  }
+
+  function previewControl(f) {
+    const z = state.zoom;
+    const place = (el) => {
+      el.style.left = f.x * z + "px"; el.style.top = f.y * z + "px";
+      el.style.width = f.w * z + "px"; el.style.height = f.h * z + "px";
+      el.title = f.tip || f.name || f.group || "";
+    };
+    let el;
+    if (f.kind === "text") {
+      el = document.createElement(f.multi ? "textarea" : "input");
+      if (!f.multi) el.type = "text";
+      el.className = "pf";
+      el.spellcheck = false;
+      el.value = state.test["t:" + f.id] ?? "";
+      el.addEventListener("input", () => { state.test["t:" + f.id] = el.value; });
+      el.style.fontSize = f.size * z + "px";
+      el.style.fontWeight = f.font === "Helvetica-Bold" ? "700" : "400";
+      el.style.textAlign = f.align;
+      el.style.border = f.border ? `${f.borderWidth * z}px solid ${f.borderColor}` : "none";
+      el.style.background = f.bg ? f.bgColor : "rgba(176,96,122,.09)";
+    } else if (f.kind === "checkbox") {
+      el = document.createElement("input");
+      el.type = "checkbox"; el.className = "pf";
+      el.checked = !!state.test["c:" + f.id];
+      el.addEventListener("change", () => { state.test["c:" + f.id] = el.checked; });
+    } else if (f.kind === "radio") {
+      el = document.createElement("input");
+      el.type = "radio"; el.className = "pf"; el.name = "pv-" + f.group; el.value = f.exportValue;
+      el.checked = state.test["r:" + f.group] === f.exportValue;
+      el.addEventListener("change", () => { if (el.checked) state.test["r:" + f.group] = f.exportValue; });
+    } else {
+      el = document.createElement("div");
+      el.className = "pimg";
+      const fi = document.createElement("input");
+      fi.type = "file"; fi.accept = "image/*"; fi.hidden = true;
+      const show = () => {
+        el.querySelectorAll("img,span").forEach((n) => n.remove());
+        const src = state.test["i:" + f.id];
+        if (src) { const im = document.createElement("img"); im.src = src; el.appendChild(im); }
+        else { const sp = document.createElement("span"); sp.textContent = "Click to add image"; el.appendChild(sp); }
+      };
+      fi.addEventListener("change", () => {
+        const file = fi.files[0]; if (!file) return;
+        const rd = new FileReader();
+        rd.onload = () => { state.test["i:" + f.id] = rd.result; show(); };
+        rd.readAsDataURL(file);
+      });
+      el.addEventListener("click", () => fi.click());
+      el.appendChild(fi);
+      show();
+    }
+    place(el);
+    return el;
+  }
+
+  function fillSample() {
+    const seen = new Set();
+    for (const f of state.fields) {
+      if (f.kind === "text") state.test["t:" + f.id] = f.multi ? (f.name || "Sample") + "\nSecond line" : (f.name || "Sample");
+      else if (f.kind === "checkbox") state.test["c:" + f.id] = true;
+      else if (f.kind === "radio") { if (!seen.has(f.group)) { seen.add(f.group); state.test["r:" + f.group] = f.exportValue; } }
+      else state.test["i:" + f.id] = SAMPLE_SIG;
+    }
+    buildPreview();
+  }
+
+  $("rin").onclick = () => $("rin").classList.toggle("still");
+  $("btnPreview").onclick = () => setPreview(!state.preview);
+  $("btnSample").onclick = fillSample;
+  $("btnClearTest").onclick = () => { state.test = {}; buildPreview(); };
+
+  // ---------- light / dark mode ----------
+  const THEME_KEY = "pdf-field-designer-theme";
+  function systemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    setBtn($("btnTheme"), t === "dark" ? "sun" : "moon", "");
+    $("btnTheme").dataset.tip = (t === "dark" ? "Switch to light mode" : "Switch to dark mode") + "|Your choice is remembered on this computer.";
+  }
+  const currentTheme = () => document.documentElement.getAttribute("data-theme") || systemTheme();
+  try {
+    const saved = localStorage.getItem(THEME_KEY);
+    applyTheme(saved === "light" || saved === "dark" ? saved : systemTheme());
+  } catch (e) { applyTheme(systemTheme()); }
+  $("btnTheme").onclick = () => {
+    const next = currentTheme() === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* storage blocked: lasts this session only */ }
+  };
+
+  // ---------- pdf.js worker (inlined; it registers window.pdfjsWorker) ----------
+  // The worker script above is loaded as a normal script, so no blob or worker URL is needed.
+  refreshPanel();
+  updateHistoryButtons();
+})();
+</script>
+</body>
+</html>
